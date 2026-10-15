@@ -1,11 +1,11 @@
 // Service worker — only registered on the deployed site (see index.html).
 // IMPORTANT: bump CACHE_VERSION with every deploy or phones keep the old app.
-const CACHE_VERSION = 'v19';
+const CACHE_VERSION = 'v20';
 const CACHE_NAME = `exercise-app-${CACHE_VERSION}`;
 const ASSETS = [
   '.', 'index.html', 'styles.css', 'manifest.webmanifest',
   'js/app.js', 'js/db.js', 'js/exercises.js', 'js/version.js', 'js/insights.js',
-  'js/images.js',
+  'js/images.js', 'js/drive-backup.js',
 ];
 
 self.addEventListener('install', (e) => {
@@ -28,6 +28,9 @@ self.addEventListener('activate', (e) => {
 // shipped this exact handler and hit both faults in production.
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
+  // Other origins (Google sign-in, the Drive API) go straight to the network
+  // untouched: they carry sign-in tokens and must never be cached or replayed.
+  if (new URL(e.request.url).origin !== self.location.origin) return;
   e.respondWith(
     fetch(e.request)
       .then((res) => {

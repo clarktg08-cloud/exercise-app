@@ -13,6 +13,7 @@ import { MUSCLE_GROUPS } from './exercises.js';
 import { APP_VERSION } from './version.js';
 import { downscaleImage } from './images.js';
 import { weekStart, weeklySetsPerMuscle, e1rmHistory } from './insights.js';
+import * as drive from './drive-backup.js';
 
 const view = document.getElementById('view');
 const headerTitle = document.getElementById('header-title');
@@ -157,6 +158,7 @@ async function renderToday() {
   headerTitle.textContent = 'Today';
   headerDate.textContent = fmtDate(dayKey);
   view.innerHTML = '';
+  appendDriveAlert();
 
   // The live session, if one is still running. Sessions end by walking away:
   // after SESSION_GAP_MS the next set starts a new one.
@@ -171,6 +173,7 @@ async function renderToday() {
         <button class="btn" id="start-workout">Start workout</button>
       </div>`));
     document.getElementById('start-workout').onclick = async () => {
+      drive.onWorkoutTap();   // first, while the tap still counts (see drive-backup.js)
       state.workout = await startWorkout(trainingDayKey());
       state.screen = 'picker';
       render();
@@ -1425,16 +1428,21 @@ async function appendDataSafety() {
   const row = el(`<div class="storage-note data-safety"></div>`);
   const lines = [];
 
+  // A working Drive backup does what a recent export does: the history also
+  // exists outside this browser. Either one being fresh is enough.
+  const ds = drive.status();
+  const driveFresh = ds.enabled && !!ds.lastOkAt &&
+    Date.now() - ds.lastOkAt < EXPORT_STALE_DAYS * 86400000;
   const last = Number(localStorage.getItem('lastExportAt')) || 0;
   const days = last ? Math.floor((Date.now() - last) / 86400000) : null;
   let stale = false;
   if (!last) {
     lines.push('Never exported from this device.');
-    stale = true;
+    stale = !driveFresh;
   } else {
     const ago = days === 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`;
     lines.push(`Last export from this device: ${ago}.`);
-    stale = days >= EXPORT_STALE_DAYS;
+    stale = !driveFresh && days >= EXPORT_STALE_DAYS;
   }
 
   const st = await storageStatus();
@@ -1452,6 +1460,106 @@ async function appendDataSafety() {
   row.textContent = lines.join(' ');
   row.classList.toggle('warn', stale);
   view.append(row);
+}
+
+// ---------- Google Drive backup ----------
+// The card on History and the alert on Today. All the logic is in
+// drive-backup.js; this only shows its state and passes taps through. Every
+// button calls straight into drive-backup.js with no await first, because a
+// tap only earns the right to open Google's window if the call is immediate.
+
+function sinceLabel(ts) {
+  const mins = Math.floor((Date.now() - ts) / 60000);
+  if (mins < 1) return 'just now';
+  if (mins < 60) return `${mins} min ago`;
+  const h = Math.floor(mins / 60);
+  if (h < 24) return `${h} h ago`;
+  return `on ${fmtDate(trainingDayKey(ts))}`;
+}
+
+function appendDriveBackup() {
+  const s = drive.status();
+  if (!s.available) return;
+  drive.preload();
+
+  const card = el(`
+    <div class="card drive-backup">
+      <div class="insight-title">Google Drive backup</div>
+      <div class="drive-lines"></div>
+      <div class="drive-actions"></div>
+    </div>`);
+  const lines = card.querySelector('.drive-lines');
+  const actions = card.querySelector('.drive-actions');
+  const line = (text, warn = false) => {
+    const p = el('<p class="drive-line"></p>');
+    p.textContent = text;
+    p.classList.toggle('warn', warn);
+    lines.append(p);
+  };
+  const button = (label, onTap, primary = false) => {
+    const b = el(`<button class="btn small${primary ? '' : ' secondary'}"></button>`);
+    b.textContent = label;
+    b.onclick = onTap;
+    actions.append(b);
+  };
+
+  if (!s.enabled) {
+    line("Saves this device's training history to your own Google Drive after you log, " +
+      'so it survives a lost phone and tools you choose can read it. ' +
+      'The app can only see the one file it creates.');
+    if (s.lastError) line(`Couldn't connect: ${s.lastError.message}.`, true);
+    button('Connect Google Drive', () => { drive.connect(); }, true);
+    view.append(card);
+    return;
+  }
+
+  if (s.foreignDevice) {
+    line(`The backup file in Drive was last saved from ${s.foreignDevice}. This device won't ` +
+      'overwrite it on its own, because each device keeps its own history.', true);
+  } else if (s.lastError) {
+    line(`Last backup failed ${sinceLabel(s.lastError.at)}: ${s.lastError.message}.`, true);
+  }
+  line(s.lastOkAt ? `Last saved to Drive ${sinceLabel(s.lastOkAt)}.` : 'Not saved to Drive yet.');
+  if (s.pendingSince) {
+    if (s.signedIn && !s.foreignDevice) {
+      line('Saving your latest changes…');
+    } else {
+      const old = Date.now() - s.pendingSince > drive.PENDING_ALERT_MS;
+      line(`Changes since ${fmtDate(trainingDayKey(s.pendingSince))} ${fmtTime(s.pendingSince)} ` +
+        'are waiting. They save the next time you tap Start workout, or tap Back up now.', old);
+    }
+  }
+  if (s.stillWhereCreated) {
+    line('The file exercise_app_backup.json is in My Drive. You can move it to any folder ' +
+      'in Google Drive; the app keeps updating it there.');
+  }
+
+  if (s.foreignDevice) {
+    button("Save this device's history instead", () => {
+      const ok = confirm("Replace the Drive backup with this device's history? The copy in " +
+        "Drive from the other device is overwritten. That device's own history is untouched.");
+      if (ok) drive.backupFromTap({ force: true });
+    }, true);
+  } else {
+    button('Back up now', () => { drive.backupFromTap(); }, true);
+  }
+  button('Turn off on this device', () => {
+    if (confirm('Stop backing up from this device? The file in Drive stays where it is.')) {
+      drive.disconnect();
+    }
+  });
+  view.append(card);
+}
+
+// Today only speaks up when something is actually wrong: a failed backup,
+// another device's file in the way, or changes waiting for days. A backup
+// that quietly stopped must never look like a quiet week.
+function appendDriveAlert() {
+  if (!drive.needsAttention()) return;
+  const a = el('<button class="data-safety warn drive-alert"></button>');
+  a.textContent = 'Google Drive backup needs attention. Tap to see why.';
+  a.onclick = () => switchTab('history');
+  view.append(a);
 }
 
 async function renderHistory() {
@@ -1520,6 +1628,7 @@ async function renderHistory() {
 
   await appendBackupRow();
   await appendDataSafety();
+  appendDriveBackup();
 
   const workouts = await listWorkouts();
   if (workouts.length === 0) {
@@ -1750,6 +1859,7 @@ async function renderWorkoutDetail() {
   if (w.date !== trainingDayKey() && sets.length > 0) {
     const repeatBtn = el(`<button class="btn" style="margin:10px 0">Repeat this workout today</button>`);
     repeatBtn.onclick = async () => {
+      drive.onWorkoutTap();   // first, while the tap still counts
       const ids = [...new Set(sets.map((s) => s.exerciseId))].filter((id) => byId[id]);
       // Plan into the live session if one is running, otherwise open a new one.
       let target = await getActiveWorkout();
@@ -1860,6 +1970,18 @@ document.querySelectorAll('.tab').forEach((tab) => {
 // about this app's data, and the request is cheap. Never blocks startup — a
 // refusal only means the JSON export is the sole safety net, which is what the
 // History tab now says out loud.
+drive.initDriveBackup();
+// History shows the backup's state, so it re-renders when that changes (a
+// save finishing, Google's window closing). Today re-renders only when its
+// alert should appear or go away, so a background save never moves the page.
+let driveAlertShown = drive.needsAttention();
+drive.onStatusChange(() => {
+  const alert = drive.needsAttention();
+  if (state.tab === 'history' && state.screen === 'history') render();
+  else if (state.tab === 'today' && state.screen === 'today' && alert !== driveAlertShown) render();
+  driveAlertShown = alert;
+});
+
 initDb().then(async () => {
   render();
   await requestPersistence();

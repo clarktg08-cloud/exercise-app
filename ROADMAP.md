@@ -50,6 +50,9 @@ order and scope; this file just keeps sessions on the same page.
   version wrote it and lists empty sessions (`appVersion`,
   `emptyWorkoutIds`); a session with zero sets no longer marks the calendar
   or counts as a workout in Insights.
+- **v0.10.0** (built 2026-10-15, not deployed yet) — Google Drive backup: a
+  one-way save of this device's history to `exercise_app_backup.json` in the
+  person's own Drive, so Taylor's training desk can read his lifting.
 
 ## Agreed next (order not final)
 
@@ -63,7 +66,11 @@ order and scope; this file just keeps sessions on the same page.
    First version is a one-way push from the phone to the fixed file below,
    not two-way sync: it is all the training desk needs, and it sidesteps the
    resurrect/overwrite traps listed under this item. Pull-and-merge comes
-   later. Still blocked on Taylor's Google account choice and OAuth client ID.
+   later. **Built 2026-10-15 as v0.10.0** (see HANDOFF). Account decided:
+   Taylor's business Workspace account, Audience "Internal", so for now only
+   accounts in his organization can connect. A friend using the app can't
+   turn backup on until the audience changes to External, which is his call.
+   Waiting only on the client ID.
    **Cloud backup to each user's own Google Drive** — decided 2026-09-08,
    REPLACING the Cloudflare D1 plan. Local-first stays: IndexedDB is the live
    store and logging never waits on a network. The app pushes a JSON snapshot

@@ -32,6 +32,23 @@ import { APP_VERSION } from './version.js';
 const DB_NAME = 'exercise-app';
 const DB_VERSION = 3;
 
+// --- change notifications ---
+// Writes a person makes (a set, a session, an exercise, an import or a
+// restore) tell listeners once they have committed. The Drive backup uses
+// this to save soon after a change. Startup's seed sync and session
+// migration deliberately do NOT notify: they run on every launch, and
+// would make every launch look like new data waiting to be backed up.
+const changeListeners = new Set();
+export function onDataChange(fn) {
+  changeListeners.add(fn);
+  return () => changeListeners.delete(fn);
+}
+function changed() {
+  for (const fn of changeListeners) {
+    try { fn(); } catch (e) { console.error(e); }
+  }
+}
+
 let dbPromise = null;
 
 function openDb() {
@@ -219,6 +236,7 @@ export async function restoreBackup(id) {
     for (const x of entry.sets) s.put(x);
     return s.count();
   });
+  changed();
   return { workouts: entry.workouts.length, sets: entry.sets.length };
 }
 
@@ -316,12 +334,14 @@ export async function addExercise({ name, muscles, load, increment, perSide }) {
     createdAt: Date.now(),
   };
   await tx(db, 'exercises', 'readwrite', (s) => s.put(exercise));
+  changed();
   return exercise;
 }
 
 export async function updateExercise(exercise) {
   const db = await openDb();
   await tx(db, 'exercises', 'readwrite', (s) => s.put(exercise));
+  changed();
   return exercise;
 }
 
@@ -457,6 +477,7 @@ export async function startWorkout(date, plannedExerciseIds = []) {
 export async function updateWorkout(workout) {
   const db = await openDb();
   await tx(db, 'workouts', 'readwrite', (s) => s.put(workout));
+  changed();
   return workout;
 }
 
@@ -481,18 +502,21 @@ export async function logSet({ workoutId, exerciseId, reps, weight, rpe, duratio
     loggedAt: Date.now(),
   };
   await tx(db, 'sets', 'readwrite', (s) => s.put(set));
+  changed();
   return set;
 }
 
 export async function updateSet(set) {
   const db = await openDb();
   await tx(db, 'sets', 'readwrite', (s) => s.put(set));
+  changed();
   return set;
 }
 
 export async function deleteSet(id) {
   const db = await openDb();
   await tx(db, 'sets', 'readwrite', (s) => s.delete(id));
+  changed();
 }
 
 // Delete a session and every set in it, in ONE transaction. Sets are keyed by
@@ -513,6 +537,7 @@ export async function deleteWorkout(id) {
     t.onerror = () => reject(t.error);
     t.onabort = () => reject(t.error);
   });
+  changed();
   return sets.length;
 }
 
@@ -629,5 +654,6 @@ export async function importAll(data) {
       return s.count();
     });
   }
+  changed();
   return counts;
 }

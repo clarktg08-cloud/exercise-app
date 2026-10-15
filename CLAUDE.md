@@ -54,6 +54,14 @@ muscle group, progressive-overload checks) from clean set-level data.
   reason it beats D1 here: each person signs in with their own Google account,
   so per-person separation is free, there are no accounts to build, and no
   one else's training history ever lands on a server Taylor runs.
+- **Drive backup (`js/drive-backup.js`, v0.10.0)** is one-way: a device pushes
+  one file, `exercise_app_backup.json`, to the person's own Drive and never
+  reads it back. Taylor's training desk reads that file. Rules that keep it
+  safe: `drive.file` scope only (the app sees only its own file); the access
+  token stays in memory, never in storage; a file another device wrote is never
+  overwritten without the person's tap; a failure is shown on History and
+  Today, never swallowed. Turning it into two-way sync means solving the
+  traps in ROADMAP "Agreed next" #2 first.
 - Schema changes must migrate existing data (bump `DB_VERSION`, write an
   upgrade path). Don't rename/repurpose object stores casually.
 

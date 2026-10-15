@@ -666,3 +666,18 @@ button { font-family: inherit; }
   margin-bottom: 2px;
 }
 .insight-row.dim .k, .insight-row.dim .v { color: var(--text-dim); }
+
+/* Google Drive backup card (History) and its alert on Today. Quiet when all
+   is well; the red .warn lines are reserved for something actually wrong. */
+.drive-line { color: var(--text-dim); font-size: 0.85rem; margin: 6px 0; }
+.drive-line.warn { color: var(--danger); }
+.drive-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.drive-alert {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: none;
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
