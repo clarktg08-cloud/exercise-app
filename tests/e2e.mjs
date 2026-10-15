@@ -337,6 +337,61 @@ const run = async () => {
   eq('All-time workouts counts only sessions with sets', shown,
     exp2.workouts.filter((w) => withSets.has(w.id)).length);
 
+  console.log('\nthe phone back button steps back instead of closing the app');
+  // Fresh history: [blank page, app]. Back past the app lands on the blank page,
+  // which is what "closed the app" looks like from inside a browser.
+  await page.goto('about:blank');
+  await page.goto(BASE);
+  await page.locator('.tab').first().waitFor();
+  await page.evaluate(() => { window.__sameLoad = true; });
+  const header = () => page.locator('#header-title').innerText();
+  const stillLoaded = () => page.evaluate(() => window.__sameLoad === true).catch(() => false);
+  eq('starts on Today', await header(), 'Today');
+
+  await page.locator('.tab[data-tab="history"]').click();
+  await page.locator('.seg-btn').first().waitFor();
+  await page.goBack();
+  await page.waitForTimeout(150);
+  eq('back from History goes to Today', await header(), 'Today');
+  check('…without leaving or reloading the app', await stillLoaded());
+  check('Today tab is the active one', await page.locator('.tab[data-tab="today"]').evaluate((t) => t.classList.contains('active')));
+
+  await page.locator('#add-exercise, #start-workout').first().click();
+  await page.locator('.search-input').first().waitFor();
+  await page.goBack();
+  await page.waitForTimeout(150);
+  eq('back from the exercise picker goes to Today', await page.locator('.search-input').count(), 0);
+  check('…still the same app', await stillLoaded());
+
+  await page.locator('#add-exercise, #start-workout').first().click();
+  await page.locator('.search-input').first().fill('Squat');
+  await page.locator('.ex-row', { hasText: 'Squat' }).first().click();
+  await page.locator('#log-set').waitFor();
+  await page.goBack();
+  await page.waitForTimeout(150);
+  eq('back from the log screen goes where its own back link goes', await page.locator('#log-set').count(), 0);
+  eq('…which is Today', await header(), 'Today');
+
+  await page.locator('.tab[data-tab="history"]').click();
+  await page.locator('.seg-btn', { hasText: 'List' }).click();
+  await page.locator('.history-item').first().click();
+  await page.locator('.back-link').first().waitFor();
+  await page.goBack();
+  await page.waitForTimeout(150);
+  check('back from a session goes to the History list',
+    await page.locator('.history-item').count() > 0 && (await header()) === 'History');
+  await page.goBack();
+  await page.waitForTimeout(150);
+  eq('then back to Today', await header(), 'Today');
+  check('…all without reloading', await stillLoaded());
+
+  await page.locator('.tab[data-tab="history"]').click();
+  await page.locator('.tab[data-tab="today"]').click();    // home again by the tab bar
+  await page.waitForTimeout(150);
+  await page.goBack();
+  await page.waitForTimeout(300);
+  eq('on Today, back leaves the app in one press', page.url(), 'about:blank');
+
   await browser.close();
   console.log(failures === 0 ? '\nAll checks passed.' : `\n${failures} check(s) FAILED.`);
   process.exit(failures === 0 ? 0 : 1);

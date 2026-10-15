@@ -4,51 +4,73 @@ For the next Claude session in this folder (likely remote-controlled from
 Taylor's phone at the gym). Read CLAUDE.md (rules) and ROADMAP.md (plan)
 first; this file is just the current state between them.
 
-## v0.10.0 — Google Drive backup, built 2026-10-15, committed locally, NOT deployed
+## v0.10.0 — Drive backup + phone back button, built 2026-10-15, committed locally, NOT deployed
 
 Taylor's goal (2026-10-15): his training desk should be able to look at the
-exercise history he records in the app. Built as a one-way backup, in
-`js/drive-backup.js`, wired into History, Today and "Start workout".
+exercise history he records in the app. Built as a one-way backup in
+`js/drive-backup.js`, modelled on the Sessions App (`C:\Users\clark\Sessions
+App\cannabis-tracker`), which already does this well for him. Also in this
+build: Android's back button now steps back inside the app.
 
 - **Waiting on:** the OAuth client ID from Taylor's one-time Google setup
   (business Workspace account, Audience "Internal", scope `drive.file`, web
   client with origins `https://clarktg08-cloud.github.io` and
   `http://localhost:8123`). It goes in `CLIENT_ID` at the top of
-  `js/drive-backup.js`. While that is empty the app shows nothing about Drive,
-  so this build is safe to ship as is, but there is no point until the ID is in.
-- **What it does:** after "Connect Google Drive" on History, every change
-  (set logged/edited/deleted, session deleted, exercise edited, import,
-  restore) saves `exercise_app_backup.json` about 3 s later: exportAll()'s
-  format plus `deviceId`, overwritten in place. The file is created in My
-  Drive; Taylor moves it once into the floor's Training Data folder and the app
-  keeps updating it there by file id.
-- **The one real limit, and how it's handled:** no server means Google's
-  browser token flow. A token lasts about an hour and can only be requested
-  from a tap. So changes made without a live token wait, and the next "Start
-  workout" (or "Repeat this workout") tap fetches a token first thing. Google's
-  window opens and closes by itself after the first consent, using the
-  remembered account. The token lives in memory only, never in storage.
-- **Never silent** (trap #4 from the sibling app): History's card shows last
-  save, waiting changes and failures in red; Today shows a red "needs
-  attention" line for a failed save, another device's file in the way, or
-  changes waiting more than 2 days. Offline is "waiting", not an error.
-- **Phone vs desktop:** each device keeps its own history, so the file carries
-  `appProperties.deviceId`. A device never overwrites a file another device
+  `js/drive-backup.js`. While that is empty the app shows nothing about Drive.
+- **What lands in Drive:** a folder the app creates, `Exercise App`, holding
+  two files overwritten in place on every save:
+  `exercise_app_backup.json` (exportAll()'s format plus `deviceId`, complete
+  and restorable) and `exercise_app_sets.csv` (one row per set, names spelled
+  out, for people and AI: `training_day,time,session_id,exercise,muscles,
+  type,reps,weight_lb,rpe,hold_sec,side,logged_at_utc`; blank = not recorded,
+  so a blank `weight_lb` is no load measured and is NOT 0). Taylor's idea, from
+  the Sessions App's JSON + CSV pair. The folder starts in My Drive; Taylor
+  moves it once into the floor's Training Data folder and the app keeps
+  writing there by id.
+- **When it saves:** about 3 s after any change (set logged/edited/deleted,
+  session deleted, exercise edited, import, restore).
+- **Sign-in, and its one real limit:** no server, so Google's browser token
+  flow. A token lasts about an hour and Google's window can only open right
+  after a tap. Copied from the Sessions App: a change made by a tap (logging a
+  set) renews the token quietly with `prompt: 'none'` and the remembered
+  account, no window to answer. Without a live tap nothing is attempted;
+  changes wait, and the next "Start workout" / "Repeat this workout" tap asks
+  normally (window closes by itself after the first consent). The token lives
+  in memory only.
+- **Never silent** (the Sessions App lost two days of data to a quiet
+  failure): History's card shows last save, waiting changes and failures in
+  red; Today shows a red "needs attention" line for a failed save, another
+  device's file in the way, or changes waiting more than 2 days. Offline and
+  "not signed in right now" are waiting, not errors.
+- **Phone vs desktop:** each device keeps its own history, so the JSON carries
+  `appProperties.deviceId`. A device never overwrites a backup another device
   wrote unless the person taps "Save this device's history instead".
-- **Data safety line:** a Drive save in the last 14 days now counts the same
-  as a recent export, so it stops asking for exports that a working backup
-  already covers.
-- **Service worker:** cross-origin requests (Google sign-in, Drive API) now
-  bypass it entirely, so a token-bearing request is never cached or replayed.
+- **Data safety line:** a Drive save in the last 14 days counts the same as a
+  recent export.
+- **Service worker:** cross-origin requests (Google sign-in, Drive API) bypass
+  it, so a token-bearing request is never cached or replayed.
+- **Back button (Taylor, 2026-10-15: "when I press back on the phone I want it
+  to go back and not close the app"):** whenever the app is anywhere but
+  Today's home screen, one "guard" history entry sits on top. Back pops it and
+  the app presses the current screen's own on-screen back link (or closes the
+  photo viewer, or returns to Today from another tab), so back always goes
+  where the app's own back control goes. On Today's home there is no guard,
+  and back closes the app in one press. `render()` now wraps the old body
+  (`renderScreen()`) to keep the guard in step.
 - **Tests:** `tests/drive-backup.e2e.mjs` runs the real app against a fake
-  Google (fake sign-in script, in-memory Drive): connect, auto-save, moved
-  file, failed save loud on History and Today with logging untouched,
-  recovery, other-device guard and take-over, token lapse then Start workout,
-  turn off. 45 checks pass. `tests/e2e.mjs` still passes 46. Neither touches a
-  real Google account; the first real sign-in is Taylor's, on his device.
-- **Unknown until tried on his phone:** whether Google's window behaves inside
-  the installed app on his phone. iPhone home-screen apps are known to be
-  awkward with sign-in windows. Ask which phone, and test there first.
+  Google (fake sign-in script, in-memory Drive): folder + both files,
+  CSV blank-vs-0, auto-save, moved folder, failed save loud on History and
+  Today with logging untouched, recovery, other-device guard and take-over,
+  quiet renewal on a real tap, waiting without a tap then Start workout,
+  turn off. 64 checks pass. `tests/e2e.mjs` gained the back-button section;
+  58 checks pass. **Gotcha for whoever edits these tests:** Playwright's
+  `page.evaluate()` counts as a user tap in Chrome, so any "no tap" scenario
+  must make its change from a page timer after about 5 s, with no evaluate
+  calls in between.
+- **Unknown until tried on his phone (an Android):** the real Google sign-in.
+  Nothing here has touched a real Google account yet. The first real connect
+  is Taylor's, on the desktop at `localhost:8123`, then on his phone after the
+  deploy.
 
 ## v0.9.2 — DEPLOYED 2026-10-15 (live until v0.10.0 ships), verified serving
 

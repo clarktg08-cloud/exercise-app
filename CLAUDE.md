@@ -27,6 +27,9 @@ muscle group, progressive-overload checks) from clean set-level data.
   along with `APP_VERSION`, so it is already staged when the go comes. The
   fetch handler is network-first, so an online phone gets updates even without
   the bump; the bump is what protects a phone that was offline.
+- **Every screen except Today's home needs an on-screen `.back-link`.** The
+  phone's back button works by pressing it (see "Phone back button" in
+  `js/app.js`); a screen without one makes back jump straight to Today.
 - **Bump `APP_VERSION` in `js/version.js` with every user-visible change.**
   It shows in the History tab; Taylor uses it to confirm which build he's
   looking at across devices. (Separate from sw.js CACHE_VERSION, which only
@@ -55,8 +58,11 @@ muscle group, progressive-overload checks) from clean set-level data.
   so per-person separation is free, there are no accounts to build, and no
   one else's training history ever lands on a server Taylor runs.
 - **Drive backup (`js/drive-backup.js`, v0.10.0)** is one-way: a device pushes
-  one file, `exercise_app_backup.json`, to the person's own Drive and never
-  reads it back. Taylor's training desk reads that file. Rules that keep it
+  a folder `Exercise App` holding `exercise_app_backup.json` (complete) and
+  `exercise_app_sets.csv` (one row per set, blank = not recorded) to the
+  person's own Drive and never reads them back. Taylor's training desk reads
+  them, so their names and the CSV columns are an interface: change them
+  only together with that desk's notes. Rules that keep it
   safe: `drive.file` scope only (the app sees only its own file); the access
   token stays in memory, never in storage; a file another device wrote is never
   overwritten without the person's tap; a failure is shown on History and

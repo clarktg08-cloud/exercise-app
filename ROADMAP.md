@@ -51,8 +51,10 @@ order and scope; this file just keeps sessions on the same page.
   `emptyWorkoutIds`); a session with zero sets no longer marks the calendar
   or counts as a workout in Insights.
 - **v0.10.0** (built 2026-10-15, not deployed yet) — Google Drive backup: a
-  one-way save of this device's history to `exercise_app_backup.json` in the
-  person's own Drive, so Taylor's training desk can read his lifting.
+  one-way save of this device's history to an `Exercise App` folder in the
+  person's own Drive (full JSON + one-row-per-set CSV), so Taylor's training
+  desk can read his lifting. Android's back button now steps back inside
+  the app instead of closing it.
 
 ## Agreed next (order not final)
 

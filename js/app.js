@@ -913,7 +913,7 @@ function openPhotoViewer(images, urls, startIndex, ex, wrap) {
   const count = el(`<span class="photo-count"></span>`);
   count.textContent = `${startIndex + 1} / ${images.length}`;
   const del = el(`<button class="btn small danger">Delete</button>`);
-  const close = el(`<button class="btn small secondary">Close</button>`);
+  const close = el(`<button class="btn small secondary" data-back>Close</button>`);
   bar.append(count, del, close);
 
   let current = startIndex;
@@ -1504,9 +1504,9 @@ function appendDriveBackup() {
   };
 
   if (!s.enabled) {
-    line("Saves this device's training history to your own Google Drive after you log, " +
-      'so it survives a lost phone and tools you choose can read it. ' +
-      'The app can only see the one file it creates.');
+    line("Saves this device's training history to your own Google Drive after you log: " +
+      'a complete backup and a simple one-row-per-set sheet, so it survives a lost phone ' +
+      'and tools you choose can read it. The app can only see the files it creates.');
     if (s.lastError) line(`Couldn't connect: ${s.lastError.message}.`, true);
     button('Connect Google Drive', () => { drive.connect(); }, true);
     view.append(card);
@@ -1530,8 +1530,9 @@ function appendDriveBackup() {
     }
   }
   if (s.stillWhereCreated) {
-    line('The file exercise_app_backup.json is in My Drive. You can move it to any folder ' +
-      'in Google Drive; the app keeps updating it there.');
+    line('The folder "Exercise App" is in My Drive, holding the backup (JSON) and a ' +
+      'one-row-per-set copy (CSV). You can move the folder anywhere in Google Drive; ' +
+      'the app keeps updating it there.');
   }
 
   if (s.foreignDevice) {
@@ -1930,7 +1931,57 @@ async function renderWorkoutDetail() {
 
 // ---------- Shell ----------
 
+// ---------- Phone back button ----------
+// Android's back button (and back gesture) walks the browser's history. A
+// one-page app has no history of its own, so back used to close the app from
+// any screen. Now: whenever a screen other than Today's home is showing, one
+// extra "guard" entry sits on top of the history. Back pops it, and the app
+// takes one step back exactly as its own on-screen back control would (it
+// presses that control), then puts the guard back if it is still not home.
+// On Today's home screen there is no guard, so back closes the app — what
+// Android users expect from an app's home screen.
+function isHomeScreen() {
+  return state.tab === 'today' && state.screen === 'today' && !document.querySelector('.photo-viewer');
+}
+
+function stepBack() {
+  const viewerClose = document.querySelector('.photo-viewer [data-back]');
+  if (viewerClose) { viewerClose.click(); return; }
+  const link = view.querySelector('.back-link');
+  if (link) { link.click(); return; }
+  if (state.tab !== 'today') { switchTab('today'); return; }
+  state.screen = 'today';
+  render();
+}
+
+let backGuarded = false;
+let droppingGuard = false;
+function syncBackGuard() {
+  if (!isHomeScreen() && !backGuarded) {
+    history.pushState({ exerciseApp: 'guard' }, '');
+    backGuarded = true;
+  } else if (isHomeScreen() && backGuarded && !droppingGuard) {
+    // Reached home by an on-screen control: drop the now-unneeded guard so the
+    // next back press closes the app instead of doing nothing.
+    droppingGuard = true;
+    history.back();
+  }
+}
+
+window.addEventListener('popstate', () => {
+  backGuarded = false;
+  if (droppingGuard) { droppingGuard = false; syncBackGuard(); return; }
+  stepBack();
+  syncBackGuard();
+});
+
 function render() {
+  const done = renderScreen();
+  syncBackGuard();
+  return done;
+}
+
+function renderScreen() {
   clearInterval(restTicker);
   if (state.screen === 'edit-set') return renderEditSet();
   if (state.tab === 'today') {
