@@ -4,7 +4,7 @@ For the next Claude session in this folder (likely remote-controlled from
 Taylor's phone at the gym). Read CLAUDE.md (rules) and ROADMAP.md (plan)
 first; this file is just the current state between them.
 
-## v0.9.2 — built 2026-10-14, committed locally, NOT deployed
+## v0.9.2 — DEPLOYED 2026-10-15 (current live version), verified serving
 
 Answers the first two requests Taylor's training desk (Fitness Assistant) left
 for this desk, plus the open empty-session bug they share a cause with.
@@ -38,9 +38,14 @@ for this desk, plus the open empty-session bug they share a cause with.
   46 checks, all passing (Playwright 1.64 with
   `CHROME_PATH="C:/Program Files/Google/Chrome/Application/chrome.exe"`).
 
-**Deploy needs Taylor's go.** The docs-only commits below go out with it.
-After the push: confirm the Pages run actually completes (the last one never
-did; see below), then sample the live URL for 0.9.2 / v19.
+**Deployed on Taylor's go ("Deploy.", 2026-10-15).** Pushed c3b3c52 at 06:32
+UTC together with the 2026-10-13/14 docs commits. Pages run 38693020633:
+build, report-build-status and deploy all `success`, finished 06:33:31 UTC.
+Verified from the desktop: six samples across five cache nodes all served
+`APP_VERSION` 0.9.2 and `CACHE_VERSION` v19 (`Last-Modified` 2026-10-15
+06:33:08 GMT), and all 12 deployed files are byte-identical to c3b3c52 by
+SHA-256. Still unconfirmed: what Taylor's phone shows. It should read 0.9.2
+once it has been opened online.
 
 ## 2026-10-13 — desk takeover: what was checked, what is still open
 
@@ -64,14 +69,15 @@ that had been outstanding since 2026-09-06 finally ran.
   a correct phone. His 2026-09-08 screenshots all showed v0.9.0. Ask him to
   open History and read the version line. v0.9.1 closes it; v0.9.0 after five
   weeks is a real stale-service-worker bug, and the place to start is `sw.js`.
+  (Since 2026-10-15 the line to expect is v0.9.2; see the top.)
 - **The Pages run for a0c4a2e (37371826307) never finished.** Build job
   succeeded 2026-10-05 20:57 UTC; `deploy` and `report-build-status` were
   cancelled 15 minutes later. A week on, the run still reports `queued`, the
   Pages API reports the site `building`, and the deployment's last status is
-  `error`. Harmless today because a0c4a2e is docs-only and the live files are
-  already identical. But the next push is the first real deploy since, so
-  check that its Pages run actually completes, then sample the live URL; do
-  not assume. **Re-running the stuck run does not work:** the cloud session
+  `error`. Harmless because a0c4a2e was docs-only. **Resolved for practical
+  purposes 2026-10-15:** the next push (c3b3c52) got a fresh run that built
+  and deployed normally, so the stuck run does not block deploys. It still
+  shows `queued` and can be ignored. Keep checking each deploy's run anyway. **Re-running the stuck run does not work:** the cloud session
   tried it at 07:10 UTC on 2026-10-13, with Taylor's go. GitHub accepted the
   request and did nothing (still `queued`, still attempt 1, no new run, live
   files unchanged). Don't retry it; a fresh push is what starts a new run.

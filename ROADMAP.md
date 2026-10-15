@@ -46,7 +46,7 @@ order and scope; this file just keeps sessions on the same page.
   - **Insights v2 (part)**: this week vs your own last week per muscle, and the
     est-1RM series drawn per exercise (the data `e1rmHistory` already
     computed and the UI was discarding).
-- **v0.9.2** (built 2026-10-14, not deployed yet) — the export says which app
+- **v0.9.2** (deployed 2026-10-15) — the export says which app
   version wrote it and lists empty sessions (`appVersion`,
   `emptyWorkoutIds`); a session with zero sets no longer marks the calendar
   or counts as a workout in Insights.
