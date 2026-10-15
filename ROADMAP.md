@@ -58,7 +58,13 @@ order and scope; this file just keeps sessions on the same page.
    authenticated). Live at https://clarktg08-cloud.github.io/exercise-app/.
    Cloudflare Pages remains an option if a custom domain is ever wanted, but
    the origin change would strand existing data — export/import first.
-2. **Cloud backup to each user's own Google Drive** — decided 2026-09-08,
+2. **NEXT BUILD (Taylor, 2026-10-15): "I want the fitness assistant to be
+   able to look at my exercise history that I've recorded in the app."**
+   First version is a one-way push from the phone to the fixed file below,
+   not two-way sync: it is all the training desk needs, and it sidesteps the
+   resurrect/overwrite traps listed under this item. Pull-and-merge comes
+   later. Still blocked on Taylor's Google account choice and OAuth client ID.
+   **Cloud backup to each user's own Google Drive** — decided 2026-09-08,
    REPLACING the Cloudflare D1 plan. Local-first stays: IndexedDB is the live
    store and logging never waits on a network. The app pushes a JSON snapshot
    to a folder in the signed-in user's OWN Drive and pulls on load, reusing
