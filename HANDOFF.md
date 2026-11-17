@@ -4,7 +4,14 @@ For the next Claude session in this folder (likely remote-controlled from
 Taylor's phone at the gym). Read CLAUDE.md (rules) and ROADMAP.md (plan)
 first; this file is just the current state between them.
 
-## v0.10.0 — Drive backup + phone back button, built 2026-10-15, committed locally, NOT deployed
+## v0.10.0 — Drive backup + phone back button, DEPLOYED 2026-11-17 (current live version)
+
+Pushed 1bf706a on Taylor's go at 06:29 UTC 2026-11-17. Pages run 44031543586:
+build, deploy and report-build-status all `success`. Six samples across six
+cache nodes served 0.10.0 / v20, and all 13 deployed files match 1bf706a by
+SHA-256. Live now: the back button. The Drive backup shipped hidden, since
+`CLIENT_ID` is still empty; it switches on in the deploy that adds the ID.
+
 
 Taylor's goal (2026-10-15): his training desk should be able to look at the
 exercise history he records in the app. Built as a one-way backup in
