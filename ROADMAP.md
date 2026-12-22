@@ -55,6 +55,9 @@ order and scope; this file just keeps sessions on the same page.
   person's own Drive (full JSON + one-row-per-set CSV), so Taylor's training
   desk can read his lifting. Android's back button now steps back inside
   the app instead of closing it.
+- **v0.10.1** (built 2026-12-22, not deployed yet) — built-in Single-Leg
+  Balance and Single-Leg Calf Raise; a custom exercise of the same name is
+  turned into the built-in one, sets intact.
 
 ## Agreed next (order not final)
 

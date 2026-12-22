@@ -392,6 +392,106 @@ const run = async () => {
   await page.waitForTimeout(300);
   eq('on Today, back leaves the app in one press', page.url(), 'about:blank');
 
+  console.log('\nnew built-in exercises arrive without duplicating a custom one');
+  // The two seeds added in v0.10.1. An "old" app is this one with those two
+  // left out of the seed list, so the upgrade below is the real startup path.
+  const NEW_SEEDS = ['Single-Leg Balance', 'Single-Leg Calf Raise'];
+  const oldSeeds = async (route) => {
+    const res = await route.fetch();
+    const body = (await res.text()).replace(/\{ name: 'Single-Leg [\s\S]*?\},/g, '');
+    // no-store: the reload after the "upgrade" must fetch the real file.
+    await route.fulfill({ status: 200, contentType: 'text/javascript', headers: { 'Cache-Control': 'no-store' }, body });
+  };
+  const upgradeCase = async (label, makeCustoms, verify) => {
+    console.log(`  — ${label}`);
+    const c = await browser.newContext();
+    const p = await c.newPage();
+    p.on('pageerror', (e) => { failures++; console.log(`  FAIL page error — ${e.message}`); });
+    await p.route('**/js/exercises.js', oldSeeds);
+    await p.goto(BASE);
+    await p.locator('#start-workout').waitFor();
+    eq('old app has neither exercise', (await dumpDb(p)).exercises
+      .filter((e) => NEW_SEEDS.includes(e.name)).length, 0);
+    await p.evaluate(makeCustoms);
+    const old = await dumpDb(p);
+    await p.unroute('**/js/exercises.js');
+    for (let i = 0; i < 2; i++) {                 // the second load must change nothing more
+      await p.reload();
+      await p.locator('.tab').first().waitFor();
+      await p.waitForTimeout(400);
+    }
+    await verify(p, old, await dumpDb(p));
+    await c.close();
+  };
+  const like = (list, re) => list.filter((e) => re.test(e.name));
+
+  await upgradeCase('no custom version', async () => {}, async (p, old, now) => {
+    const bal = like(now.exercises, /balance/i);
+    const calf = like(now.exercises, /single.?leg calf/i);
+    eq('one Single-Leg Balance', bal.length, 1);
+    eq('it is a per-side hold for calves and shins',
+      `${bal[0].load} ${bal[0].perSide} ${bal[0].muscles.join()}`, 'hold true calves,shins');
+    eq('one Single-Leg Calf Raise', calf.length, 1);
+    eq('it is a per-side weighted calf exercise',
+      `${calf[0].load} ${calf[0].perSide} ${calf[0].muscles.join()}`, 'weighted true calves');
+    const plain = now.exercises.find((e) => e.name === 'Calf Raise');
+    eq('Calf Raise is exactly as it was', JSON.stringify(plain),
+      JSON.stringify(old.exercises.find((e) => e.name === 'Calf Raise')));
+    await startSession(p);
+    await p.locator('.search-input').first().fill('Single-Leg Balance');
+    await p.locator('.ex-row', { hasText: 'Single-Leg Balance' }).first().click();
+    await p.locator('#log-set').waitFor();
+    check('log screen offers a hold time', await isVisible(p.locator('.stepper-row', { hasText: 'Hold (per side)' })));
+    const left = p.locator('button', { hasText: "Left only" }).first();
+    check('and a left/right choice', await isVisible(left));
+    await left.click();
+    await p.locator('#log-set').click();
+    await p.waitForTimeout(200);
+    const s = (await dumpDb(p)).sets.at(-1);
+    eq('a left-side hold is stored as logged', `${s.side} ${s.durationSec} ${s.reps} ${s.weight}`, 'left 30 null null');
+  });
+
+  await upgradeCase('custom versions with logged sets', async () => {
+    const m = await import('./js/db.js');
+    const w = await m.startWorkout(m.trainingDayKey());
+    const bal = await m.addExercise({ name: 'Single-Leg Balance', muscles: ['core'], load: 'hold', perSide: false });
+    await m.updateExercise({ ...bal, notes: "it's a note" });
+    await m.logSet({ workoutId: w.id, exerciseId: bal.id, durationSec: 45 });
+    // Typed differently, and as bodyweight: null, 0 and a single rep must all survive.
+    const calf = await m.addExercise({ name: 'single leg calf raises', muscles: ['calves'], load: 'unloaded', perSide: false });
+    await m.logSet({ workoutId: w.id, exerciseId: calf.id, reps: 12, weight: null, rpe: 7 });
+    await m.logSet({ workoutId: w.id, exerciseId: calf.id, reps: 1, weight: 0 });
+  }, async (p, old, now) => {
+    const oldBal = like(old.exercises, /balance/i)[0];
+    const oldCalf = like(old.exercises, /single.?leg calf/i)[0];
+    const bal = like(now.exercises, /balance/i);
+    const calf = like(now.exercises, /single.?leg calf/i);
+    eq('still one balance exercise', bal.length, 1);
+    eq('still one single-leg calf exercise', calf.length, 1);
+    eq('balance is the same record, so its sets stay attached', bal[0].id, oldBal.id);
+    eq('calf raise is the same record too', calf[0].id, oldCalf.id);
+    eq('its note is kept', bal[0].notes, "it's a note");
+    eq('the name is tidied to the built-in one', calf[0].name, 'Single-Leg Calf Raise');
+    eq('left and right can now be logged', `${bal[0].perSide} ${calf[0].perSide}`, 'true true');
+    eq('calf raise now takes weight', calf[0].load, 'weighted');
+    eq('every logged set is byte-for-byte unchanged', JSON.stringify(now.sets), JSON.stringify(old.sets));
+    eq('nothing else was added or lost', now.exercises.length, old.exercises.length);
+    check('Today still shows both', await isVisible(p.locator('.workout-ex', { hasText: 'Single-Leg Balance' })) &&
+      await isVisible(p.locator('.workout-ex', { hasText: 'Single-Leg Calf Raise' })));
+  });
+
+  await upgradeCase('hand-corrected tags, and a similar but different exercise', async () => {
+    const m = await import('./js/db.js');
+    const b = await m.addExercise({ name: 'Single-Leg Balance', muscles: ['core'], load: 'hold', perSide: true });
+    await m.updateExercise({ ...b, muscles: ['calves'], tagsEdited: true });
+    await m.addExercise({ name: 'Single-Leg Balance (eyes closed)', muscles: ['calves'], load: 'hold', perSide: true });
+    await m.addExercise({ name: 'Squats', muscles: ['quads'], load: 'unloaded', perSide: false });
+  }, async (p, old, now) => {
+    eq('corrected tags are kept', now.exercises.find((e) => e.name === 'Single-Leg Balance').muscles.join(), 'calves');
+    check('a different exercise is left alone', now.exercises.some((e) => e.name === 'Single-Leg Balance (eyes closed)' && e.isCustom));
+    check('customs resembling older built-ins are left alone', now.exercises.some((e) => e.name === 'Squats' && e.isCustom));
+  });
+
   await browser.close();
   console.log(failures === 0 ? '\nAll checks passed.' : `\n${failures} check(s) FAILED.`);
   process.exit(failures === 0 ? 0 : 1);

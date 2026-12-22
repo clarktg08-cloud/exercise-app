@@ -4,6 +4,21 @@ For the next Claude session in this folder (likely remote-controlled from
 Taylor's phone at the gym). Read CLAUDE.md (rules) and ROADMAP.md (plan)
 first; this file is just the current state between them.
 
+## v0.10.1 — two built-in exercises, built 2026-12-22, NOT deployed
+
+Adds Single-Leg Balance (hold, per side, calves + shins) and Single-Leg Calf
+Raise (weighted, per side, calves). Calf Raise is unchanged. Waiting on
+Taylor's go to publish.
+
+- **A custom exercise of the same name becomes the built-in one** instead of
+  getting a twin: same record and id, so sets, photos and notes stay attached
+  and no set is rewritten. Names match ignoring case, spaces, hyphens and a
+  plural "s". Hand-corrected muscle tags are kept. If two customs match, one
+  is adopted and the other is left alone.
+- Only seeds marked `adoptsCustom: true` do this, and only the first time the
+  seed arrives. Put the flag on any seed added from now on.
+- Tests: `tests/e2e.mjs` 83 checks, `tests/drive-backup.e2e.mjs` 64, all pass.
+
 ## v0.10.0 — Drive backup + phone back button, DEPLOYED 2026-11-17 (current live version)
 
 Pushed 1bf706a on Taylor's go at 06:29 UTC 2026-11-17. Pages run 44031543586:

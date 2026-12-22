@@ -10,6 +10,9 @@
 //       means reps PER SIDE, not total. Sets on these exercises record which
 //       side(s) were trained, defaulting to both. Volume still counts one
 //       logged set as one set for the muscle — sides are not doubled.
+// adoptsCustom: set on a seed added after people may have made their own
+//       version. The first time the seed arrives, initDb turns a custom
+//       exercise of the same name into it instead of adding a second one.
 
 // calves and shins are deliberately separate groups: plantarflexion
 // (gastrocnemius / soleus) and dorsiflexion (tibialis anterior) are
@@ -45,7 +48,13 @@ export const SEED_EXERCISES = [
   // antagonist, the one runners usually skip.
   { name: 'Calf Raise',           muscles: ['calves'],                 load: 'weighted' },
   { name: 'Seated Calf Raise',    muscles: ['calves'],                 load: 'weighted' },
+  // Separate from Calf Raise on purpose: that one is both legs together, and
+  // making it per-side would change what its past reps mean.
+  { name: 'Single-Leg Calf Raise', muscles: ['calves'],                load: 'weighted', perSide: true,
+                                                                       adoptsCustom: true },
   { name: 'Tibialis Raise',       muscles: ['shins'],                  load: 'unloaded' },
+  { name: 'Single-Leg Balance',   muscles: ['calves', 'shins'],        load: 'hold', perSide: true,
+                                                                       adoptsCustom: true },
   { name: 'Hip Thrust',           muscles: ['glutes', 'hamstrings'],   load: 'weighted' },
   { name: 'Glute Bridge',         muscles: ['glutes'],                 load: 'unloaded' },
   // One set of 4-way hip is a set in each direction, so it credits one set to

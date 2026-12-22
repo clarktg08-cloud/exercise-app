@@ -137,6 +137,18 @@ export async function storageStatus() {
   }
 }
 
+// Names compared the way a person would: case, spaces, hyphens and a plural
+// "s" don't make a different exercise ("single leg calf raises").
+const nameKey = (name) => name.toLowerCase().replace(/[^a-z0-9]+/g, '').replace(/s$/, '');
+
+// The person's own version of a seed that is only now arriving, if any. An
+// exact name wins over a near one.
+function customVersionOf(seed, existing) {
+  if (!seed.adoptsCustom) return null;
+  const mine = existing.filter((e) => e.isCustom && nameKey(e.name) === nameKey(seed.name));
+  return mine.find((e) => e.name === seed.name) ?? mine[0] ?? null;
+}
+
 export async function initDb() {
   const db = await openDb();
   const existing = await getAll('exercises');
@@ -144,11 +156,27 @@ export async function initDb() {
   const now = Date.now();
   // Seed-sync: insert seed exercises that are missing, and update non-custom
   // ones whose definition changed (e.g. Plank became a timed hold). Custom
-  // exercises are never touched.
+  // exercises are never touched, with one exception: a seed marked
+  // adoptsCustom takes over the person's own version of it on arrival.
   await tx(db, 'exercises', 'readwrite', (store) => {
     for (const e of SEED_EXERCISES) {
       const cur = byName.get(e.name);
-      if (!cur) {
+      const seeded = existing.some((x) => !x.isCustom && x.name === e.name);
+      const custom = seeded ? null : customVersionOf(e, existing);
+      if (custom) {
+        // Same record, same id: every logged set, photo and note stays
+        // attached, and no set is rewritten. Only the definition changes.
+        // Muscle tags the person corrected by hand are kept, as below.
+        store.put({
+          ...custom,
+          name: e.name,
+          muscles: custom.tagsEdited ? custom.muscles : e.muscles,
+          load: e.load,
+          increment: e.increment ?? 2.5,
+          perSide: e.perSide === true,
+          isCustom: false,
+        });
+      } else if (!cur) {
         store.put({
           id: crypto.randomUUID(),
           name: e.name,
